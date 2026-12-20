@@ -39,6 +39,10 @@ others:
   breadcrumbs' type style.
 - `style.css` - The theme header, and the CSS that `theme.json` can't
   express. Each group of rules has a comment saying why it exists.
+- `styles/colors/*.json` - One file per Ipsum color palette, each with the
+  same name as Ipsum's, which hides that palette (see Decisions).
+- `bin/` - Development tools, not part of the theme: `check-ipsum.php` and
+  `check-render.sh`, which CI runs.
 
 ## Decisions
 
@@ -57,6 +61,16 @@ others:
     replaces the palette whole.
   - `accent-1` is always the Brand color, and `on-accent` is the text on it.
   - Use the palette slugs, never a hex value.
+- **Ipsum's color palettes are hidden.** Picking one in the Site Editor's
+  Styles would replace the whole palette, Brand color included, while the
+  ShelterKit plugins' blocks kept the Brand color.
+  - A child theme can't remove a parent's style variations. A child file with
+    the same file name replaces the parent's, and one that declares
+    `"blockTypes": []` is offered neither as a style variation nor as a block
+    style. That is what each file in `styles/colors/` does.
+  - If Ipsum adds or renames a palette, `bin/check-ipsum.php` fails until a
+    file of the new name is added.
+  - Ipsum's typography sets and block styles are still offered.
 - **Menus are found by slug,** `primary` and `footer`, through
   `shelterkit_theme_menu_id()`, and the pattern prints the ID as the
   Navigation block's `ref`. IDs differ between copies of a site, and without
@@ -74,14 +88,41 @@ others:
 - The text domain is `shelterkit-theme`, and functions and filters start with
   `shelterkit_theme_`.
 
+## What this theme relies on from Ipsum
+
+Ipsum updates reach sites on their own, so these are the places where an
+Ipsum release could break this theme. `bin/check-ipsum.php` checks each of
+them, and CI runs it weekly against the newest Ipsum on WordPress.org.
+
+- **The palette, spacing, font size and font family presets** this theme's
+  files use: they come from Ipsum's `theme.json` or this theme's, since Ipsum
+  turns WordPress's defaults off.
+- **The file names of Ipsum's color palettes,** which `styles/colors/`
+  hides.
+- **The `ipsum-style` handle,** which this theme's stylesheet loads after.
+- **`ipsum_get_color_roles()` staying replaceable** by a child theme.
+
+The rest of Ipsum is inherited as it is: the templates this theme doesn't
+replace (posts, archives, search, 404 and the sidebar versions), its
+patterns, fonts, typography sets, block styles and CSS.
+
 ## Checking a change
 
-There is no CI yet, so check by hand:
+CI runs on every pull request, every push to `main`, and weekly:
 
-- **Coding standards:** the `phpcs` command in README.md.
-- **Without the plugins:** render the pages with the ShelterKit plugins off,
-  for example with wp-cli's `--skip-plugins`. Every piece the plugins feed
-  should drop out cleanly, with no errors.
+- **PHP syntax** on PHP 7.4, the version the theme header promises, and
+  **JSON** that parses.
+- **Coding standards:** `composer lint`, the WordPress standard with this
+  theme's prefixes and text domain, and PHP 7.4 compatibility.
+- **The newest Ipsum:** `bin/check-ipsum.php`, as above.
+- **Rendering:** WordPress 7.2 with the newest Ipsum and this theme, first
+  without the ShelterKit plugins, then with ShelterKit Pets, Shelter Details
+  and a Primary menu. `bin/check-render.sh` fails on a wrong status, a
+  missing header or footer, a missing or unexpected piece, or any PHP error
+  from this theme.
+
+CI doesn't cover two things, so check them by hand:
+
 - **Block validation:** in the block editor, run each pattern's output through
   `wp.blocks.parse()` and check that every block, inner blocks included, has
   `isValid` set and none is `core/missing`.

@@ -24,8 +24,13 @@ The Brand color is always the accent, which colors the Donate button. If it
 is dark enough for body text, at 7:1 against the background, it also becomes
 the text color, with lighter shades of it for borders and tints. A lighter
 color such as orange leaves the text black. Text on the accent is white or
-black, whichever reads on it. A palette chosen in the Site Editor's Styles
-wins over all of this, and the ShelterKit blocks use the same Brand color.
+black, whichever reads on it. The ShelterKit blocks use the same Brand
+color.
+
+Ipsum's seven color palettes are hidden from the Site Editor's Styles,
+because picking one would replace the Brand color and leave the ShelterKit
+blocks in another color scheme. Colors changed by hand in Styles still win
+over all of this. Ipsum's typography sets are still offered.
 
 ## Setting up a site
 
@@ -59,10 +64,19 @@ that copy of the footer, and changes to the theme's footer no longer reach it.
 - The menus are found by slug, not by ID, because IDs differ between copies
   of a site.
 
-Coding standards:
+- **A new Ipsum color palette must be hidden** with a file of the same name
+  in `styles/colors/`, like the seven there. AGENTS.md explains how.
+
+Checks, from the theme's folder:
 
 ```sh
-phpcs --standard=WordPress --extensions=php \
-  --runtime-set text_domain shelterkit-theme \
-  --runtime-set prefixes shelterkit_theme,shelterkit .
+composer install
+composer lint                      # coding standards and PHP 7.4
+php bin/check-ipsum.php ../ipsum   # still fits this copy of Ipsum
 ```
+
+CI runs these on every pull request and push to `main`, and weekly against
+the newest Ipsum on WordPress.org. It also installs WordPress 7.2, the newest
+Ipsum and this theme, and loads pages without the ShelterKit plugins and then
+with ShelterKit Pets and Shelter Details, failing on a missing piece or any
+PHP error from the theme.

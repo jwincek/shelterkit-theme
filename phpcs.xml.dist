@@ -1,0 +1,45 @@
+<?xml version="1.0"?>
+<ruleset name="ShelterKit theme">
+	<description>The WordPress coding standards, with this theme's prefixes and
+	text domain, and the PHP 7.4 its header promises.</description>
+
+	<file>.</file>
+	<arg name="extensions" value="php"/>
+	<arg value="sp"/>
+
+	<exclude-pattern>/vendor/*</exclude-pattern>
+
+	<rule ref="WordPress"/>
+
+	<config name="minimum_wp_version" value="7.2"/>
+
+	<rule ref="WordPress.WP.I18n">
+		<properties>
+			<property name="text_domain" type="array">
+				<element value="shelterkit-theme"/>
+			</property>
+		</properties>
+	</rule>
+
+	<rule ref="WordPress.NamingConventions.PrefixAllGlobals">
+		<properties>
+			<property name="prefixes" type="array">
+				<element value="shelterkit_theme"/>
+				<element value="shelterkit"/>
+			</property>
+		</properties>
+	</rule>
+
+	<config name="testVersion" value="7.4-"/>
+	<rule ref="PHPCompatibilityWP"/>
+
+	<!-- bin/ holds command-line tools for development, not theme code. They
+	     write to the terminal and read the theme's files directly, and they
+	     exit at once if a web server loads them. -->
+	<rule ref="WordPress.Security.EscapeOutput">
+		<exclude-pattern>/bin/*</exclude-pattern>
+	</rule>
+	<rule ref="WordPress.WP.AlternativeFunctions">
+		<exclude-pattern>/bin/*</exclude-pattern>
+	</rule>
+</ruleset>

@@ -1,0 +1,8 @@
+# Development files, left out of the zips GitHub makes from the repository.
+/.github export-ignore
+/bin export-ignore
+/composer.json export-ignore
+/composer.lock export-ignore
+/phpcs.xml.dist export-ignore
+/.gitattributes export-ignore
+/.gitignore export-ignore
