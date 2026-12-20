@@ -1,0 +1,102 @@
+/*
+Theme Name: ShelterKit
+Description: A theme for animal shelters and rescues, built on Ipsum. It takes its colors from the shelter's Brand color, puts buttons to the adoptable pets and the donation page in the header, shows the shelter's address, phone and email in the footer, and adds breadcrumbs and section links to pages. Made to go with the ShelterKit plugins, and works without them.
+Theme URI: https://github.com/jwincek/shelterkit-theme
+Author: ShelterKit
+Template: ipsum
+Requires at least: 7.2
+Tested up to: 7.2
+Requires PHP: 7.4
+Version: 0.1.0
+License: GNU General Public License v2 or later
+License URI: http://www.gnu.org/licenses/gpl-2.0.html
+Text Domain: shelterkit-theme
+*/
+
+/*
+ * Pages often hold blocks of columns made for a wider layout than Ipsum's
+ * text column, where they come out cramped or overlapping. Those blocks, and
+ * the groups that hold them, widen to the wide size; text stays narrow. A
+ * block given its own alignment in the editor keeps it.
+ */
+.wp-block-post-content.is-layout-constrained > :where(.wp-block-columns, .wp-block-media-text, :has(.wp-block-columns, .wp-block-media-text)):not(.alignleft, .alignright, .alignfull) {
+	max-width: var(--wp--style--global--wide-size);
+}
+
+/*
+ * A web address written out as a link's text has nowhere to wrap, and makes
+ * the page wider than a phone's screen.
+ */
+.wp-block-post-content :where(p, li) a {
+	overflow-wrap: anywhere;
+}
+
+/*
+ * The header's buttons move into the navigation overlay on phones, where the
+ * header row has room only for the logo, the name and the menu button. 600px
+ * is where the Navigation block switches to its menu button.
+ */
+@media (max-width: 599px) {
+	.shelterkit-header-actions {
+		display: none !important;
+	}
+}
+
+/*
+ * The phone menu's outline buttons, on its dark background: a light border,
+ * and text that stays light on hover, where Ipsum's turns it dark.
+ */
+.shelterkit-overlay-actions .is-style-outline .wp-block-button__link,
+.shelterkit-overlay-actions .is-style-outline .wp-block-button__link:hover,
+.shelterkit-overlay-actions .is-style-outline .wp-block-button__link:focus {
+	border-color: currentColor;
+	color: var(--wp--preset--color--base);
+	background-color: transparent;
+}
+
+.shelterkit-overlay-actions .is-style-outline .wp-block-button__link:hover,
+.shelterkit-overlay-actions .is-style-outline .wp-block-button__link:focus {
+	background-color: color-mix(in srgb, var(--wp--preset--color--base) 15%, transparent);
+}
+
+/*
+ * The footer's Call, Email and Directions buttons: smaller than Ipsum's, so
+ * three fit on one row in a footer column.
+ */
+.shelterkit-footer-actions .wp-block-button__link {
+	padding: var(--wp--preset--spacing--20) var(--wp--preset--spacing--30);
+	font-size: var(--wp--preset--font-size--small);
+}
+
+/*
+ * The section list under a page: its pages as one wrapping row of links, the
+ * current page marked. functions.php picks the section and leaves the list
+ * out where there is none.
+ */
+.shelterkit-section-nav .wp-block-page-list {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--wp--preset--spacing--20) var(--wp--preset--spacing--40);
+	list-style: none;
+	margin: 0;
+	padding: 0;
+}
+
+.shelterkit-section-nav .wp-block-pages-list__item {
+	margin: 0;
+}
+
+.shelterkit-section-nav .current-menu-item > a {
+	font-weight: 700;
+	text-decoration: none;
+}
+
+/*
+ * The overlay shows every section open, so the section names lead and the
+ * pages under them step down a size, which keeps the whole menu close to one
+ * phone screen.
+ */
+.shelterkit-overlay-menu .wp-block-navigation__submenu-container {
+	font-size: var(--wp--preset--font-size--medium);
+	margin-block-end: var(--wp--preset--spacing--30);
+}
