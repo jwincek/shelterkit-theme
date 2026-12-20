@@ -1,0 +1,165 @@
+name: CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+  # Weekly as well, so a new Ipsum release is checked even when this theme
+  # hasn't changed.
+  schedule:
+    - cron: '23 6 * * 1'
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  syntax:
+    name: PHP syntax (7.4) and JSON
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      # The theme header promises PHP 7.4. Syntax from a later PHP is a parse
+      # error there.
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '7.4'
+          coverage: none
+
+      - name: Lint every PHP file
+        run: git ls-files -z '*.php' | xargs -0 -n1 php -l
+
+      - name: Check that every JSON file parses
+        run: git ls-files -z '*.json' | xargs -0 -n1 python3 -m json.tool > /dev/null
+
+  phpcs:
+    name: PHPCS
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          tools: composer
+          coverage: none
+
+      - run: composer install --no-interaction --prefer-dist
+      - run: composer lint
+
+  ipsum:
+    name: Fits the newest Ipsum
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          coverage: none
+
+      - name: Download the newest Ipsum from WordPress.org
+        run: |
+          url=$(curl -sSf 'https://api.wordpress.org/themes/info/1.2/?action=theme_information&request%5Bslug%5D=ipsum' | jq -r '.download_link')
+          curl -sSfL -o "$RUNNER_TEMP/ipsum.zip" "$url"
+          unzip -q "$RUNNER_TEMP/ipsum.zip" -d "$RUNNER_TEMP"
+
+      - run: php bin/check-ipsum.php "$RUNNER_TEMP/ipsum"
+
+  render:
+    name: Renders (WordPress 7.2, newest Ipsum)
+    runs-on: ubuntu-latest
+
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: root
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -proot"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: theme
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          tools: wp-cli
+          extensions: mysqli
+          coverage: none
+
+      - name: Install WordPress, the newest Ipsum and this theme
+        run: |
+          echo "path: wp" > wp-cli.yml
+          wp core download --version=7.2
+          wp config create --dbname=wordpress --dbuser=root --dbpass=root --dbhost=127.0.0.1:3306 --skip-check
+          wp config set WP_DEBUG true --raw
+          wp config set WP_DEBUG_DISPLAY false --raw
+          wp config set WP_DEBUG_LOG "$GITHUB_WORKSPACE/debug.log"
+          wp config set DISABLE_WP_CRON true --raw
+          wp db create
+          wp core install --url=http://127.0.0.1:8080 --title="Example Shelter" --admin_user=admin --admin_password=admin --admin_email=admin@example.org --skip-email
+          # WordPress bundles an Ipsum; replace it with the newest release.
+          wp theme install ipsum --force
+          rsync -a --exclude .git --exclude vendor theme/ wp/wp-content/themes/shelterkit-theme/
+          wp theme activate shelterkit-theme
+          wp theme list --fields=name,status,version
+
+      - name: Add a page with sub-pages, and a post
+        run: |
+          about=$(wp post create --post_type=page --post_status=publish --post_title=About --porcelain)
+          history=$(wp post create --post_type=page --post_status=publish --post_title=History --post_parent="$about" --porcelain)
+          wp post create --post_type=page --post_status=publish --post_title=Board --post_parent="$about"
+          post=$(wp post create --post_status=publish --post_title="News from the shelter" --porcelain)
+          { echo "ABOUT=$about"; echo "HISTORY=$history"; echo "POST=$post"; } >> "$GITHUB_ENV"
+
+      - name: Start PHP's web server
+        run: |
+          php -S 127.0.0.1:8080 -t wp > "$RUNNER_TEMP/server.log" 2>&1 &
+          for i in $(seq 1 30); do curl -s -o /dev/null http://127.0.0.1:8080/ && break; sleep 1; done
+
+      # With no ShelterKit plugin, every piece they feed should drop out.
+      - name: Check pages without the ShelterKit plugins
+        run: |
+          {
+            printf '200\t/\t!Meet the pets\t!>Donate<\t!tel:\n'
+            printf '200\t/?page_id=%s\t+wp-block-breadcrumbs\t+More in this section\n' "$ABOUT"
+            printf '200\t/?page_id=%s\t+wp-block-breadcrumbs\t+More in this section\n' "$HISTORY"
+            printf '200\t/?p=%s\n' "$POST"
+            printf '200\t/?s=shelter\n'
+            printf '404\t/?p=999999\n'
+          } > "$RUNNER_TEMP/pages-bare.txt"
+          theme/bin/check-render.sh http://127.0.0.1:8080 "$GITHUB_WORKSPACE/debug.log" "$RUNNER_TEMP/pages-bare.txt"
+
+      # With ShelterKit Pets, Shelter Details filled in and a Primary menu:
+      # the pets button, the contact details, the menu and the Brand color.
+      # ShelterKit Donations needs WooCommerce, so the Donate button isn't
+      # checked here.
+      - name: Check pages with ShelterKit Pets and Shelter Details
+        run: |
+          wp plugin install shelterkit-pets --activate
+          wp option update shelterkit_organization '{"name":"Example Shelter","street_address":"1 Main Street","locality":"Springfield","region":"PA","postal_code":"16000","phone":"555-0100","email":"hello@example.org","brand_color":"#7a2e2e"}' --format=json
+          wp post create --user=admin --post_type=wp_navigation --post_status=publish --post_title=Primary --post_name=primary \
+            --post_content="<!-- wp:navigation-link {\"label\":\"Visit us\",\"url\":\"/?page_id=$ABOUT\",\"kind\":\"custom\"} /-->"
+          {
+            printf '200\t/\t+Meet the pets\t+tel:5550100\t+Visit us\t+--wp--preset--color--accent-1: #7a2e2e\t!>Donate<\n'
+            printf '200\t/?page_id=%s\t+wp-block-breadcrumbs\t+More in this section\t+tel:5550100\n' "$HISTORY"
+            printf '200\t/?p=%s\t+tel:5550100\n' "$POST"
+            printf '404\t/?p=999999\t+tel:5550100\n'
+          } > "$RUNNER_TEMP/pages-shelterkit.txt"
+          theme/bin/check-render.sh http://127.0.0.1:8080 "$GITHUB_WORKSPACE/debug.log" "$RUNNER_TEMP/pages-shelterkit.txt"
+
+      - name: Show the PHP and server logs
+        if: failure()
+        run: |
+          cat "$GITHUB_WORKSPACE/debug.log" 2>/dev/null || echo "No PHP log."
+          tail -n 50 "$RUNNER_TEMP/server.log"
