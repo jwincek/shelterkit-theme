@@ -257,6 +257,30 @@ function shelterkit_theme_brand_colors( $theme_json ) {
 add_filter( 'wp_theme_json_data_theme', 'shelterkit_theme_brand_colors' );
 
 /**
+ * What each palette color is for, as Ipsum's design guide ability
+ * (`ipsum/get-design-guide`) tells agents that build on a site.
+ *
+ * Ipsum defines this function only if a child theme has not, and a child
+ * theme's functions.php loads first, so this one replaces Ipsum's. Ipsum's
+ * descriptions are kept where they still hold. The accent's changes, because
+ * here it is the shelter's Brand color, and Text on Accent is this theme's
+ * own color. A new palette color needs its description here.
+ *
+ * @return array<string, string> Descriptions, keyed by palette slug.
+ */
+function ipsum_get_color_roles() { // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedFunctionFound -- Replaces Ipsum's pluggable function, so it keeps Ipsum's name.
+	return array(
+		'base'      => __( 'The page background.', 'shelterkit-theme' ),
+		'contrast'  => __( 'Body text, headings, links and buttons, on Base. It is translucent, and takes the Brand color when that is dark, so on any other background use Strong Contrast.', 'shelterkit-theme' ),
+		'accent-1'  => __( 'The shelter\'s Brand color. Change it in Settings > Shelter Details rather than here: the ShelterKit plugins\' blocks use it too. It fills the header\'s Donate button. Keep it for the main action on a page, such as donating or meeting the pets, and for small highlights, with Text on Accent on it.', 'shelterkit-theme' ),
+		'on-accent' => __( 'Text and icons on Accent: white or black, whichever reads better on the Brand color.', 'shelterkit-theme' ),
+		'accent-3'  => __( 'The strongest contrast with the background, not an accent: hover states, and the background of inverted sections such as the phone menu, with Base for the text. It is the Brand color when that is dark.', 'shelterkit-theme' ),
+		'accent-5'  => __( 'A subtle, translucent wash behind quotes, tags and table headers. It works on any background; keep Contrast text on it.', 'shelterkit-theme' ),
+		'accent-6'  => __( 'Faint, translucent lines, such as borders, list markers and table rules. Not for text.', 'shelterkit-theme' ),
+	);
+}
+
+/**
  * Returns the page whose child pages the "More in this section" list shows:
  * the current page's top ancestor, or the page itself when it is the top of
  * its section. Returns 0 where there is no section to list.
